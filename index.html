@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot Arm Simulator - AI Competition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Roboto Mono', monospace;
+            overflow: hidden;
+            background: #0a0e1a;
+            color: #e0e6ed;
+        }
+
+        /* Top Status Bar */
+        #status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: linear-gradient(180deg, #1a1f2e 0%, #0f1419 100%);
+            border-bottom: 2px solid #2a3f5f;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #robot-icon {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            border: 2px solid #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .status-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.8);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        #center-info {
+            text-align: center;
+        }
+
+        #simulation-status {
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .status-running { color: #f59e0b; }
+        .system-optimal { color: #10b981; }
+
+        #time-display {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #667eea;
+        }
+
+        #date-display {
+            font-size: 10px;
+            color: #6b7280;
+            margin-top: 3px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 10px;
+            font-weight: 700;
+            border: 2px solid #667eea;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s;
+            border-radius: 6px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Main Layout */
+        #main-container {
+            position: absolute;
+            top: 80px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: grid;
+            grid-template-columns: 280px 1fr 320px;
+            gap: 0;
+        }
+
+        /* Panel Styling */
+        .panel {
+            background: linear-gradient(135deg, #1a1f2e 0%, #0f1419 100%);
+            border: 1px solid #2a3f5f;
+            margin: 8px;
+            padding: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            overflow-y: auto;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .panel-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #667eea;
+            color: #667eea;
+            text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        /* Left Panel */
+        #left-panel {
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* Joint Angles */
+        .gauge-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .gauge {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #0a0e1a;
+            border: 3px solid #667eea;
+            position: relative;
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .gauge::before {
+            content: '';
+            position: absolute;
+            width: 2px;
+            height: 16px;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            left: 50%;
+            top: 4px;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(var(--angle, 0deg));
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.8);
+        }
+
+        .gauge-info {
+            flex: 1;
+        }
+
+        .gauge-label {
+            font-size: 9px;
+            font-weight: 700;
+            color: #6b7280;
+        }
+
+        .gauge-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: #667eea;
+            text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        /* AI Control Panel */
+        #ai-panel {
+            margin-bottom: 10px;
+        }
+
+        .ai-input-group {
+            margin-bottom: 10px;
+        }
+
+        .ai-input-group label {
+            display: block;
+            font-size: 9px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: #6b7280;
+        }
+
+        .ai-input-group input {
+            width: 100%;
+            padding: 6px;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 10px;
+            border: 1px solid #2a3f5f;
+            background: #0a0e1a;
+            color: #e0e6ed;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+
+        .ai-input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .ai-mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .ai-mode-btn {
+            padding: 10px;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 700;
+            border: 1px solid #2a3f5f;
+            background: #0f1419;
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-radius: 6px;
+        }
+
+        .ai-mode-btn:hover {
+            background: #1a1f2e;
+            border-color: #667eea;
+        }
+
+        .ai-mode-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border-color: #667eea;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .ai-stats {
+            font-size: 9px;
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 4px;
+            border: 1px solid #2a3f5f;
+        }
+
+        .ai-stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            color: #e0e6ed;
+        }
+
+        /* Movement Logs */
+        #movement-logs {
+            height: 200px;
+            overflow-y: auto;
+            font-size: 9px;
+            background: #0a0e1a;
+            color: #10b981;
+            padding: 8px;
+            font-family: 'Roboto Mono', monospace;
+            border: 1px solid #2a3f5f;
+            border-radius: 6px;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+            line-height: 1.4;
+        }
+
+        .log-timestamp {
+            color: #6b7280;
+        }
+
+        .log-reasoning {
+            color: #f59e0b;
+        }
+
+        .log-action {
+            color: #10b981;
+        }
+
+        .log-error {
+            color: #ef4444;
+        }
+
+        /* Canvas Area */
+        #canvas-container {
+            position: relative;
+            background: #0a0e1a;
+            border: 1px solid #2a3f5f;
+            margin: 8px;
+            overflow: hidden;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .canvas-label {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 4px 8px;
+            background: rgba(10, 14, 26, 0.8);
+            border: 1px solid #667eea;
+            border-radius: 4px;
+            color: #667eea;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+        }
+
+        /* Right Panel */
+        #right-panel {
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* Score Panel */
+        #score-value {
+            font-size: 48px;
+            font-weight: 700;
+            color: #667eea;
+            text-align: center;
+            margin: 15px 0;
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.8);
+        }
+
+        /* Terminal */
+        #terminal {
+            height: 150px;
+            overflow-y: auto;
+            font-size: 9px;
+            background: #0a0e1a;
+            color: #10b981;
+            padding: 8px;
+            font-family: 'Roboto Mono', monospace;
+            border: 1px solid #2a3f5f;
+            border-radius: 6px;
+        }
+
+        .terminal-line {
+            margin-bottom: 3px;
+        }
+
+        .terminal-prompt {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0e1a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 4px;
+            border: 1px solid #2a3f5f;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+
+        .instruction-item {
+            font-size: 9px;
+            margin-bottom: 6px;
+            padding-left: 12px;
+            position: relative;
+        }
+
+        .instruction-item::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            color: #667eea;
+        }
+
+        .metric-display {
+            margin-bottom: 10px;
+        }
+
+        .metric-label {
+            font-size: 9px;
+            color: #6b7280;
+            font-weight: 700;
+        }
+
+        .metric-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #667eea;
+            text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        .metric-unit {
+            font-size: 10px;
+            color: #6b7280;
+        }
+
+        .metric-subtext {
+            font-size: 8px;
+            color: #6b7280;
+            margin-top: 3px;
+        }
+
+        /* Chart */
+        .chart-container {
+            position: relative;
+            height: 80px;
+            background: #0a0e1a;
+            border: 1px solid #2a3f5f;
+            margin-top: 8px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .chart-grid {
+            position: absolute;
+            inset: 0;
+            background-image:
+                repeating-linear-gradient(0deg, transparent, transparent 19px, rgba(102, 126, 234, 0.05) 19px, rgba(102, 126, 234, 0.05) 20px),
+                repeating-linear-gradient(90deg, transparent, transparent 19px, rgba(102, 126, 234, 0.05) 19px, rgba(102, 126, 234, 0.05) 20px);
+        }
+
+        #velocity-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Sliders */
+        input[type="range"] {
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        .slider-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Status Bar -->
+    <div id="status-bar">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <div id="robot-icon">RA</div>
+            <div class="status-group">
+                <div class="status-item">
+                    <div class="status-dot"></div>
+                    <span>CONNECTED</span>
+                </div>
+                <div class="status-item">
+                    <span>PWR 87%</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="center-info">
+            <div id="simulation-status">
+                <span class="status-running">SIMULATION RUNNING</span> •
+                <span>STATUS:</span> <span class="system-optimal">OPTIMAL</span> •
+                <span>SYSTEM LOAD:</span> <span style="color: #667eea;">39%</span>
+            </div>
+            <div id="time-display">00:00:00</div>
+            <div id="date-display">DATE: 2025.12.10</div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <button class="btn" id="settings-btn">SETTINGS</button>
+            <button class="btn" id="reset-btn">RESET</button>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div id="main-container">
+        <!-- Left Panel -->
+        <div id="left-panel">
+            <!-- AI Control Panel -->
+            <div class="panel" id="ai-panel">
+                <div class="panel-title">AI Control</div>
+
+                <div class="ai-input-group">
+                    <label>API Provider</label>
+                    <div class="ai-mode-selector" style="margin-bottom: 10px;">
+                        <div class="ai-mode-btn active" id="openai-provider-btn">
+                            <div style="font-size: 12px;">OpenAI</div>
+                        </div>
+                        <div class="ai-mode-btn" id="anthropic-provider-btn">
+                            <div style="font-size: 12px;">Anthropic</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ai-input-group">
+                    <label id="api-key-label">OpenAI API Key</label>
+                    <input type="password" id="api-key-input" placeholder="Enter API key (sk-...)">
+                </div>
+
+                <div class="ai-input-group">
+                    <label>AI Mode</label>
+                    <div class="ai-mode-selector">
+                        <div class="ai-mode-btn" id="chatgpt-btn">
+                            <div style="font-size: 16px; margin-bottom: 4px;">GPT</div>
+                            ChatGPT
+                        </div>
+                        <div class="ai-mode-btn" id="claude-btn">
+                            <div style="font-size: 16px; margin-bottom: 4px;">CLD</div>
+                            Claude
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn" id="start-ai-btn" style="width: 100%; margin-bottom: 8px;" disabled>
+                    START AI MODE
+                </button>
+                <button class="btn" id="stop-ai-btn" style="width: 100%; display: none;">
+                    STOP AI
+                </button>
+
+                <div class="ai-stats" id="ai-stats" style="display: none;">
+                    <div class="ai-stat-row">
+                        <span>Round:</span>
+                        <span id="round-count">0/3</span>
+                    </div>
+                    <div class="ai-stat-row">
+                        <span>Balls Collected:</span>
+                        <span id="balls-collected">0/6</span>
+                    </div>
+                    <div class="ai-stat-row">
+                        <span>Success Rate:</span>
+                        <span id="success-rate">0%</span>
+                    </div>
+                    <div class="ai-stat-row">
+                        <span>Avg Time/Ball:</span>
+                        <span id="avg-time">0s</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Joint Angles -->
+            <div class="panel">
+                <div class="panel-title">Joint Angles</div>
+                <div class="gauge-container">
+                    <div class="gauge" id="gauge1"></div>
+                    <div class="gauge-info">
+                        <div class="gauge-label">Joint 1<br>Base Rotation</div>
+                        <div class="gauge-value"><span id="angle1-value">0</span>°</div>
+                    </div>
+                </div>
+                <div class="gauge-container">
+                    <div class="gauge" id="gauge2"></div>
+                    <div class="gauge-info">
+                        <div class="gauge-label">Joint 2<br>Lower Arm</div>
+                        <div class="gauge-value"><span id="angle2-value">0</span>°</div>
+                    </div>
+                </div>
+                <div class="gauge-container">
+                    <div class="gauge" id="gauge3"></div>
+                    <div class="gauge-info">
+                        <div class="gauge-label">Joint 3<br>Upper Arm</div>
+                        <div class="gauge-value"><span id="angle3-value">0</span>°</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Movement Logs -->
+            <div class="panel">
+                <div class="panel-title">Movement Logs</div>
+                <div id="movement-logs"></div>
+            </div>
+        </div>
+
+        <!-- Center Canvas -->
+        <div id="canvas-container">
+            <div class="canvas-label">3D SIMULATOR AREA</div>
+        </div>
+
+        <!-- Right Panel -->
+        <div id="right-panel">
+            <!-- Velocity Metrics -->
+            <div class="panel">
+                <div class="panel-title">Velocity Metrics</div>
+                <div class="metric-display">
+                    <div class="metric-label">Speed</div>
+                    <div>
+                        <span class="metric-value" id="speed-value">0.00</span>
+                        <span class="metric-unit">m/s</span>
+                    </div>
+                    <div class="metric-subtext">Max: 120 m/s • AVG: 8.4 m/s</div>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-grid"></div>
+                    <canvas id="velocity-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Score Panel -->
+            <div class="panel" id="score-panel">
+                <div class="panel-title">System Score</div>
+                <div id="score-value">0</div>
+                <div style="font-size: 10px; color: #666; text-align: center;">
+                    ORBS COLLECTED: <span id="orbs-collected">0</span>/6
+                </div>
+            </div>
+
+            <!-- Command Terminal -->
+            <div class="panel">
+                <div class="panel-title">Command Terminal</div>
+                <div id="terminal"></div>
+            </div>
+
+            <!-- Instructions -->
+            <div class="panel" id="instructions-panel">
+                <div class="panel-title">Controls</div>
+                <div class="instruction-item">Click Ball: Arm moves to pick it up</div>
+                <div class="instruction-item">Click Target: Arm moves to drop ball</div>
+                <div class="instruction-item">Arrow Keys: Manual control</div>
+                <div class="instruction-item">Mouse Drag: Rotate camera</div>
+                <div class="instruction-item">AI Mode: Autonomous control</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module" src="main-new.js"></script>
+</body>
+</html>
